@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin>
+  <Name>iDRAC Fan Curves</Name>
+  <Overview>Quiet, temperature-driven fan control for Dell PowerEdge servers (iDRAC 7/8: R720, R730, R730XD and similar). Draw a fan curve for CPU, inlet, exhaust or NVIDIA GPU temperature, or hold a fixed speed, from a Settings page and a Dashboard tile - no Docker container.
+
+- Bar-style curve editor with presets and two custom curve slots; changes apply straight away
+- Smoothing and ramp limits so short CPU spikes don't rev the fans
+- Failsafe: hands the fans back to Dell automatic control if a CPU gets too hot, the iDRAC can't be read, the plugin stops or the server shuts down
+- History chart (up to 30 days), live per-fan RPM, follows the Unraid theme
+- Talks to the iDRAC locally through the IPMI plugin's freeipmi tools (or over the network)
+
+Supported hardware: Dell PowerEdge 13th generation (iDRAC 8: R630, R730, R730xd, T430, T630 and similar; tested on an R730xd) and 12th generation (iDRAC 7: R620, R720, R720xd, T620 and similar). 11th generation (iDRAC 6) is untested. 14th generation and later (iDRAC 9) only with iDRAC firmware 3.30.30.30 or older, because Dell removed manual fan control in 3.34.34.34. Not blades or modular servers.
+
+Requires the IPMI plugin (SimonFair) for its freeipmi tools; keep that plugin's own Fan Control switched off. The optional GPU curve needs the Nvidia Driver plugin (NVIDIA cards only).
+
+Not affiliated with or endorsed by Dell Technologies or Lime Technology. Unraid is a registered trademark of Lime Technology, Inc.</Overview>
+  <PluginURL>https://raw.githubusercontent.com/bentanvil/idrac-fan-curves/main/idrac-fan-curves.plg</PluginURL>
+  <PluginAuthor>bentanvil</PluginAuthor>
+  <Support>https://github.com/bentanvil/idrac-fan-curves/issues</Support>
+  <Project>https://github.com/bentanvil/idrac-fan-curves</Project>
+  <ReadMe>https://raw.githubusercontent.com/bentanvil/idrac-fan-curves/main/README.md</ReadMe>
+  <Category>Tools:System</Category>
+  <Icon>https://raw.githubusercontent.com/bentanvil/idrac-fan-curves/main/icon.png</Icon>
+  <License>MIT</License>
+  <Screenshot>https://raw.githubusercontent.com/bentanvil/idrac-fan-curves/main/docs/screenshot.png</Screenshot>
+</Plugin>

@@ -1,0 +1,35 @@
+#!/usr/bin/php
+<?php
+/*
+ * Runs every minute from cron. If iDRAC Fan Curves is switched on but its daemon has died or hung,
+ * the fans go straight back to Dell automatic control and the daemon is restarted - so the
+ * server is never left stuck at a low fixed speed with nothing watching the temperatures.
+ */
+require_once dirname(__DIR__) . '/include/lib.php';
+
+$s = ifc_settings();
+if (!$s['enabled']) exit(0);
+
+$running = ifc_lock_held();               // the daemon holds this lock for as long as it lives
+$st = ifc_state();
+$age = isset($st['ts']) ? time() - (int)$st['ts'] : PHP_INT_MAX;
+$hung = $running && $age > max(180, 6 * $s['interval_s']) && empty($st['calibrating']);
+
+if ($running && !$hung) exit(0);
+
+if ($hung) {
+    $pid = ifc_daemon_pid();
+    ifc_log("Watchdog: daemon [$pid] has not updated for {$age}s - restarting", true);
+    if ($pid > 0) function_exists('posix_kill') ? posix_kill($pid, 9) : exec("kill -9 $pid");
+    exec('pkill -9 -f ' . escapeshellarg(IFC_DAEMON));
+    sleep(1);
+    @unlink(IFC_PID);
+} else {
+    ifc_log('Watchdog: daemon not running - restarting', true);
+}
+try {
+    (new IfcIpmi($s))->setAuto();      // safe while we restart
+} catch (IfcIpmiError $e) {
+    ifc_log('Watchdog could not set Dell auto: ' . $e->getMessage(), true);
+}
+exec('bash /etc/rc.d/rc.idrac-fan-curves start >/dev/null 2>&1 &');

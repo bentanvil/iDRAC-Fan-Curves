@@ -1,0 +1,116 @@
+#!/usr/bin/php
+<?php
+/*
+ * iDRAC Fan Curves daemon. Started by /etc/rc.d/rc.idrac-fan-curves, kept alive by the watchdog cron job.
+ *
+ *   idracfand            run the control loop in the foreground (rc.idrac-fan-curves backgrounds it)
+ *   idracfand --auto     hand the fans back to Dell automatic control and exit
+ *   idracfand --save     copy RAM history to the data folder and exit
+ */
+require_once dirname(__DIR__) . '/include/lib.php';
+
+set_time_limit(0);
+openlog('idrac-fan-curves', LOG_PID, LOG_LOCAL0);
+$args = getopt('', ['auto', 'save']);
+
+if (isset($args['auto'])) {
+    try {
+        (new IfcIpmi(ifc_settings()))->setAuto();
+        ifc_log('Fans handed back to Dell automatic control', true);
+        exit(0);
+    } catch (IfcIpmiError $e) {
+        ifc_log('Could not set Dell auto: ' . $e->getMessage(), true);
+        exit(1);
+    }
+}
+if (isset($args['save'])) {
+    $s = ifc_settings();
+    (new IfcHistory(IFC_RAM, $s['history_days']))->persist(ifc_data_dir($s), true);
+    exit(0);
+}
+
+// ---- single instance: hold the lock for as long as this process lives
+@mkdir(IFC_RAM, 0755, true);
+$lock = fopen(IFC_LOCK, 'c');
+if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
+    fwrite(STDERR, "idracfand already running\n");
+    exit(0);
+}
+file_put_contents(IFC_PID, getmypid());
+@unlink(IFC_STOP);
+
+$s = ifc_settings();
+$ipmi = new IfcIpmi($s);
+$netKey = $s['idrac_host'] . '|' . $s['idrac_user'] . '|' . $s['idrac_pass'];
+$dir = ifc_data_dir($s);
+$cal = new IfcCalibration($dir ? "$dir/calibration.json" : null);
+$hist = new IfcHistory(IFC_RAM, $s['history_days']);
+$hist->restore($dir);
+$ctl = new IfcController($ipmi, $cal, $hist);
+$ctl->stopCheck = fn() => file_exists(IFC_STOP);
+$writeState = function () use ($ctl, $ipmi) {
+    ifc_write_atomic(IFC_STATE, json_encode($ctl->state + ['target' => $ipmi->describe(), 'version' => IFC_VERSION, 'pid' => getmypid()]));
+};
+$ctl->onState = $writeState;
+$poke = (string)@file_get_contents(IFC_POKE);
+ifc_log('iDRAC Fan Curves ' . IFC_VERSION . ' started (' . $ipmi->describe() . ')', true);
+
+$stop = function (string $why) use ($ctl, $hist, &$s, &$cal) {
+    ifc_log("Stopping ($why) - handing fans back to Dell automatic control", true);
+    $ctl->safeDell();
+    $dir = ifc_data_dir($s);
+    $hist->persist($dir, true);
+    $cal->save();
+    @unlink(IFC_STATE);
+    @unlink(IFC_PID);
+    @unlink(IFC_STOP);
+    exit(0);
+};
+
+while (true) {
+    $s = ifc_settings();
+    if (!$s['enabled']) $stop('service switched off');
+
+    // settings that need a new IPMI connection or data folder
+    $key = $s['idrac_host'] . '|' . $s['idrac_user'] . '|' . $s['idrac_pass'];
+    if ($key !== $netKey) {
+        $netKey = $key;
+        $ctl->ipmi = $ipmi = new IfcIpmi($s);
+        $ctl->dellAuto = null;
+        ifc_log('Connection changed: ' . $ipmi->describe(), true);
+    }
+    $dir = ifc_data_dir($s);
+    $cal->attach($dir ? "$dir/calibration.json" : null);
+    $hist->setKeepDays($s['history_days']);
+    if ($dir) $hist->restore($dir);
+
+    try {
+        if (file_exists(IFC_CAL_REQ)) {
+            @unlink(IFC_CAL_REQ);
+            $ctl->calibrate($s);
+            if (file_exists(IFC_STOP)) $stop('stop requested');
+        }
+        $ctl->cycle($s);
+    } catch (Throwable $e) {
+        ifc_log('Control cycle crashed: ' . $e->getMessage() . ' @' . basename($e->getFile()) . ':' . $e->getLine(), true);
+        $ctl->state['error'] = $e->getMessage();
+        $ctl->safeDell();
+    }
+    $writeState();
+    $hist->persist($dir);
+
+    // wait for the next cycle, waking straight away for a settings change, calibration or stop
+    $until = microtime(true) + $s['interval_s'];
+    while (microtime(true) < $until) {
+        usleep(250000);
+        if (file_exists(IFC_STOP)) $stop('stop requested');
+        if (file_exists(IFC_CAL_REQ)) break;
+        clearstatcache(true, IFC_POKE);
+        $p = (string)@file_get_contents(IFC_POKE);
+        if ($p !== $poke) {
+            $poke = $p;
+            $ctl->jump = true;   // user change: skip smoothing/ramp/deadband once
+            break;
+        }
+    }
+}

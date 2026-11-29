@@ -1,0 +1,11 @@
+idrac-fan-curves: iDRAC Fan Curves (fan control for Dell PowerEdge via iDRAC)
+idrac-fan-curves:
+idrac-fan-curves: Fan curves and fixed speeds for Dell PowerEdge 12th/13th-gen servers
+idrac-fan-curves: (R720, R730, R730XD etc.) through the iDRAC, with a curve editor,
+idrac-fan-curves: history, failsafe hand-back to Dell auto and a Dashboard tile.
+idrac-fan-curves: Not affiliated with Dell Technologies or Lime Technology.
+idrac-fan-curves:
+idrac-fan-curves: https://github.com/bentanvil/idrac-fan-curves
+idrac-fan-curves:
+idrac-fan-curves:
+idrac-fan-curves:

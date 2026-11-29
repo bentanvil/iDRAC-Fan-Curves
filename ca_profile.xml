@@ -1,0 +1,13 @@
+<CommunityApplications>
+  <Profile>
+**iDRAC Fan Curves** - quiet, temperature-driven fan control for Dell PowerEdge servers running Unraid.
+
+A native Unraid plugin (no Docker container) that sets the fans through the iDRAC, with a visual curve editor, fixed-speed mode, history and a Dashboard tile. For 12th/13th-generation PowerEdge (iDRAC 7/8, e.g. R620, R720, R630, R730, R730xd); developed and tested on an R730xd. iDRAC 9 only with firmware 3.30.30.30 or older.
+
+Support and bug reports: GitHub Issues on the project page.
+
+Not affiliated with or endorsed by Dell Technologies or Lime Technology. Dell, PowerEdge and iDRAC are trademarks of Dell Inc.; Unraid is a registered trademark of Lime Technology, Inc.
+  </Profile>
+  <Icon>https://raw.githubusercontent.com/bentanvil/idrac-fan-curves/main/icon.png</Icon>
+  <WebPage>https://github.com/bentanvil/idrac-fan-curves</WebPage>
+</CommunityApplications>

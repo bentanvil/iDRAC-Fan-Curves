@@ -1,0 +1,15 @@
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: php tests/test_engine.php
+      - name: Check the published package matches the .plg
+        run: |
+          f=$(sed -n 's/.*ENTITY version *"\([^"]*\)".*/\1/p' idrac-fan-curves.plg)
+          want=$(sed -n 's/.*ENTITY md5 *"\([^"]*\)".*/\1/p' idrac-fan-curves.plg)
+          got=$(md5sum "archive/idrac-fan-curves-$f-x86_64-1.txz" | cut -c1-32)
+          echo "version $f md5 $got (plg says $want)"; [ "$got" = "$want" ]
+          tar -tJf "archive/idrac-fan-curves-$f-x86_64-1.txz" | grep -x install/doinst.sh

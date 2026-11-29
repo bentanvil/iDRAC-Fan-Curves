@@ -1,0 +1,89 @@
+<?xml version='1.0' standalone='yes'?>
+<!DOCTYPE PLUGIN [
+<!ENTITY name      "idrac-fan-curves">
+<!ENTITY author    "bentanvil">
+<!ENTITY version   "2026.11.29">
+<!ENTITY md5       "cc0a5f0253c8395ef9448cab303b687f">
+<!ENTITY launch    "Settings/iDRACFanCurves">
+<!ENTITY gitURL    "https://raw.githubusercontent.com/bentanvil/idrac-fan-curves/main">
+<!ENTITY pluginURL "&gitURL;/&name;.plg">
+<!ENTITY plgPATH   "/boot/config/plugins/&name;">
+<!ENTITY plgNAME   "&name;-&version;-x86_64-1">
+<!ENTITY emhttp    "/usr/local/emhttp/plugins/&name;">
+]>
+
+<PLUGIN name="&name;" icon="icon-fan" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.12.0" support="https://github.com/bentanvil/idrac-fan-curves/issues">
+
+<CHANGES>
+##iDRAC Fan Curves
+###2026.11.29
+- First public release
+- Fan curves per sensor (CPU, inlet, exhaust, NVIDIA GPU), fixed speed or Dell automatic control
+- Bar-style curve editor, presets, two custom curve slots, changes apply straight away
+- History chart, live fan speeds, Dashboard tile, follows the Unraid theme
+- Failsafe and watchdog hand the fans back to Dell automatic control
+- Talks to the iDRAC locally through the IPMI plugin's freeipmi tools (or over the network)
+</CHANGES>
+
+<!-- The plugin package -->
+<FILE Name="&plgPATH;/&plgNAME;.txz" Run="upgradepkg --install-new --reinstall">
+<URL>&gitURL;/archive/&plgNAME;.txz</URL>
+<MD5>&md5;</MD5>
+</FILE>
+
+<!-- Watchdog: every minute, restart if stopped (fans on Dell auto meanwhile) -->
+<FILE Name="&plgPATH;/&name;.cron">
+<INLINE>
+# iDRAC Fan Curves watchdog
+* * * * * &emhttp;/scripts/watchdog &gt;/dev/null 2&gt;&amp;1
+</INLINE>
+</FILE>
+
+<FILE Run="/bin/bash" Method="install">
+<INLINE>
+# service script + shutdown hook (also done by the package's doinst.sh - here too in case that didn't run)
+chmod 0755 &emhttp;/scripts/idracfand &emhttp;/scripts/rc.idrac-fan-curves &emhttp;/scripts/watchdog
+ln -sf &emhttp;/scripts/rc.idrac-fan-curves /etc/rc.d/rc.idrac-fan-curves
+grep -q rc.idrac-fan-curves /etc/rc.d/rc.local_shutdown 2&gt;/dev/null || printf "\n[ -x /etc/rc.d/rc.idrac-fan-curves ] &amp;&amp; /etc/rc.d/rc.idrac-fan-curves stop\n" &gt;&gt; /etc/rc.d/rc.local_shutdown
+
+# IPMI drivers for talking to the local iDRAC (the IPMI plugin loads these too)
+for m in ipmi_msghandler ipmi_devintf ipmi_si; do modprobe -q $m 2&gt;/dev/null; done
+
+/usr/local/sbin/update_cron
+
+# (re)start in the background so the install doesn't wait on the iDRAC
+echo "/etc/rc.d/rc.idrac-fan-curves restart" | at -M now 2&gt;/dev/null || (nohup /etc/rc.d/rc.idrac-fan-curves restart &gt;/dev/null 2&gt;&amp;1 &amp;)
+
+# tidy up old packages
+find &plgPATH;/ -type f -iname "&name;-*.txz" ! -iname "&plgNAME;.txz" -delete
+
+if [ ! -x /usr/sbin/ipmi-raw ] &amp;&amp; ! command -v ipmitool &gt;/dev/null; then
+  echo ""
+  echo "NOTE: no IPMI tools found. Install the IPMI plugin (SimonFair) from Apps - iDRAC Fan Curves uses its freeipmi tools."
+fi
+echo ""
+echo "----------------------------------------------------------"
+echo " iDRAC Fan Curves &version; installed - Settings &gt; iDRAC Fan Curves"
+echo "----------------------------------------------------------"
+echo ""
+</INLINE>
+</FILE>
+
+<FILE Run="/bin/bash" Method="remove">
+<INLINE>
+# stop and hand the fans back to Dell automatic control
+[ -x /etc/rc.d/rc.idrac-fan-curves ] &amp;&amp; /etc/rc.d/rc.idrac-fan-curves stop
+rm -f &plgPATH;/&name;.cron
+/usr/local/sbin/update_cron
+removepkg &plgPATH;/&plgNAME;.txz
+rm -f /etc/rc.d/rc.idrac-fan-curves &plgPATH;/*.txz
+rm -rf &emhttp;
+sed -i '/rc.idrac-fan-curves/d' /etc/rc.d/rc.local_shutdown
+rm -rf /var/local/idrac-fan-curves
+echo ""
+echo "iDRAC Fan Curves removed - the iDRAC is controlling the fans again. Settings kept in &plgPATH;/settings.json."
+echo ""
+</INLINE>
+</FILE>
+
+</PLUGIN>

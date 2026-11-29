@@ -1,0 +1,66 @@
+#!/bin/bash
+# iDRAC Fan Curves service: start | stop | restart | status
+#   start    starts the fan-control daemon if it is enabled in settings
+#   stop     stops them and hands the fans back to Dell automatic control
+
+PLUGIN=/usr/local/emhttp/plugins/idrac-fan-curves
+DAEMON=$PLUGIN/scripts/idracfand
+PIDFILE=${IFC_PIDFILE:-/var/run/idracfand.pid}
+RAM=${IFC_RAM:-/var/local/idrac-fan-curves}
+SETTINGS=${IFC_BOOT:-/boot/config/plugins/idrac-fan-curves}/settings.json
+LOG=${IFC_LOGFILE:-/var/log/idrac-fan-curves.log}
+
+setting() { php -r 'require "'$PLUGIN'/include/lib.php"; $s = ifc_settings(); $v = $s[$argv[1]]; echo is_bool($v) ? ($v ? "1" : "0") : $v;' "$1"; }
+
+LOCK=$RAM/daemon.lock
+
+# running = something holds the daemon's lock (can't be fooled by a stale pid file)
+running() {
+  [[ -e $LOCK ]] || return 1
+  ! flock -n "$LOCK" true 2>/dev/null
+}
+
+start() {
+  if [[ $(setting enabled) != 1 ]]; then
+    echo "iDRAC Fan Curves is switched off in its settings"
+    return 0
+  fi
+  if running; then
+    echo "iDRAC Fan Curves already running"
+  else
+    mkdir -p "$RAM"
+    rm -f "$RAM/stop"
+    nohup php "$DAEMON" >>"$LOG" 2>&1 &
+    sleep 1
+    running && echo "iDRAC Fan Curves started" || echo "iDRAC Fan Curves failed to start - see $LOG"
+  fi
+}
+
+stop() {
+  if running; then
+    mkdir -p "$RAM"
+    touch "$RAM/stop"                       # graceful: daemon hands back to Dell auto and saves history
+    for _ in $(seq 1 60); do running || break; sleep 0.5; done
+    if running; then
+      pkill -f "$DAEMON" 2>/dev/null
+      sleep 1
+      php "$DAEMON" --save
+      php "$DAEMON" --auto
+    fi
+    rm -f "$PIDFILE" "$RAM/stop"
+    echo "iDRAC Fan Curves stopped - fans back on Dell automatic control"
+  else
+    echo "iDRAC Fan Curves not running"
+  fi
+  if pgrep -f "$DAEMON" >/dev/null; then        # strays without the lock (older versions)
+    pkill -f "$DAEMON"; sleep 1; php "$DAEMON" --auto
+  fi
+}
+
+case "$1" in
+  start) start ;;
+  stop) stop ;;
+  restart) stop; sleep 1; start ;;
+  status) running && echo "running ($(cat "$PIDFILE" 2>/dev/null))" || echo "stopped" ;;
+  *) echo "Usage: $0 start|stop|restart|status"; exit 1 ;;
+esac

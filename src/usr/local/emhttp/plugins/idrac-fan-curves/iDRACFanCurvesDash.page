@@ -1,0 +1,52 @@
+Menu="Dashboard:0"
+Cond="version_compare(parse_ini_file('/etc/unraid-version')['version'],'6.12.0-beta6', '>')"
+---
+<?php
+/* iDRAC Fan Curves tile for the Unraid Dashboard (6.12+ tile API). */
+$pluginname = 'idrac-fan-curves';
+$mytiles[$pluginname]['column2'] =
+<<<EOT
+<tbody id="ifc-dash" title="_(iDRAC Fan Curves)_">
+<tr><td>
+  <span class='tile-header'>
+    <span class='tile-header-left'>
+      <i class="icon-fan f32" style="margin-right:6px"></i>
+      <div class='section'>_(iDRAC Fan Curves)_<br><span class="ifc-tmode" id="ifc-dmode">…</span><br><br></div>
+    </span>
+    <span class='tile-header-right'>
+      <span class='tile-header-right-controls'>
+        <a href="/Dashboard/Settings/iDRACFanCurves" title="_(Go to iDRAC Fan Curves)_"><i class="fa fa-fw fa-cog control"></i></a>
+      </span>
+    </span>
+  </span>
+</td></tr>
+<tr><td>
+  <div class="ifc-tile">
+    <div class="ifc-tpct" id="ifc-dpct">–</div>
+    <div class="ifc-tgrid" id="ifc-dgrid"></div>
+  </div>
+</td></tr>
+</tbody>
+EOT;
+?>
+<link type="text/css" rel="stylesheet" href="<?=autov('/plugins/idrac-fan-curves/css/idrac-fan-curves.css')?>">
+<script>
+(function () {
+  const t = v => v == null ? "–" : Math.round(v) + "°";
+  async function ifcDash() {
+    let s;
+    try { s = await (await fetch('/plugins/idrac-fan-curves/include/api.php?action=status', {cache: 'no-store'})).json(); } catch { return; }
+    const r = s.readings || {}, fans = Object.values(r.fans || {});
+    const pct = s.calibrating ? s.calibrating.pct : s.applied_pct != null ? s.applied_pct : s.est_pct;
+    document.getElementById('ifc-dpct').innerHTML = pct == null ? '–' : (s.applied_pct == null && !s.calibrating ? '≈' : '') + pct + '<small>%</small>';
+    const mode = !s.running ? (s.enabled ? 'Not running' : 'Off · Dell auto') : s.failsafe ? 'FAILSAFE · Dell auto'
+      : ({auto: 'Dell auto', fixed: 'Fixed', curve: 'Curve'}[s.mode] || '') + (s.calibrating ? ' · calibrating' : '');
+    document.getElementById('ifc-dmode').textContent = mode + (fans.length ? ' · ' + Math.round(fans.reduce((a, b) => a + b, 0) / fans.length) + ' rpm' : '');
+    const cells = (r.cpus || []).map((v, i) => ['CPU ' + (i + 1), v]).concat([['Inlet', r.inlet], ['Exhaust', r.exhaust]]);
+    if (r.gpu != null) cells.push(['GPU', r.gpu]);
+    document.getElementById('ifc-dgrid').innerHTML = cells.map(([n]) => `<span>${n}</span>`).join('') + cells.map(([, v]) => `<b>${t(v)}</b>`).join('');
+    document.getElementById('ifc-dgrid').style.gridTemplateColumns = `repeat(${cells.length},auto)`;
+  }
+  $(function () { ifcDash(); setInterval(ifcDash, 10000); });
+})();
+</script>

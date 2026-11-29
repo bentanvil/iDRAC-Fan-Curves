@@ -1,0 +1,103 @@
+/* iDRAC Fan Curves for Unraid. Everything is scoped to #ifc so Unraid's own styles are untouched.
+   Colours follow the Unraid theme: black/gray -> dark, white/azure -> light (data-scheme set by the page). */
+#ifc{--card:rgba(255,255,255,.035);--line:rgba(255,255,255,.11);--txt:#e8e8e8;--mut:#9a9a9a;--acc:#ff8c2f;--onacc:#1b1b1b;--warn:#f0544f;--warnbg:rgba(240,84,79,.15);--chip:rgba(255,140,47,.14);
+  --well:rgba(255,255,255,.06);--btn:rgba(255,255,255,.09);--sw:rgba(255,255,255,.2);--tipbg:#1f1f1fee;--ink:#ffffff;--band:#ffffff0a;
+  --cpu:#ef4444;--inlet:#38bdf8;--exhaust:#a78bfa;--gpu:#22c55e;--fan:#e8e8e8;color:var(--txt)}
+#ifc[data-scheme=light]{--card:#ffffff;--line:#dcdcdc;--txt:#1c1c1c;--mut:#666;--acc:#e8711f;--onacc:#ffffff;--warn:#d63c3c;--warnbg:#fde8e8;--chip:#fdeee2;
+  --well:#f1f1f1;--btn:#e9e9e9;--sw:#c8c8c8;--tipbg:#ffffffee;--ink:#1c1c1c;--band:#0000000a;
+  --cpu:#dc2626;--inlet:#0284c7;--exhaust:#7c3aed;--gpu:#16a34a;--fan:#333}
+
+/* ---- the app area: neutralise Unraid's global button/input styles inside it */
+#ifc .ifcapp button{all:unset;box-sizing:border-box;cursor:pointer;font:inherit;text-align:center}
+#ifc .ifcapp input[type=number]{all:unset;box-sizing:border-box}
+#ifc .ifcapp input[type=range]{all:revert;flex:2;accent-color:var(--acc);margin:0}
+#ifc .ifcapp *{box-sizing:border-box}
+#ifc{container-type:inline-size}
+#ifc .ifcapp{display:grid;gap:14px;grid-template-columns:1fr;margin:10px 0 24px;font-size:14px;line-height:1.4}
+#ifc .side,#ifc .body{display:grid;gap:14px;align-content:start;min-width:0}
+@container (min-width:820px){#ifc .ifcapp{grid-template-columns:minmax(260px,330px) minmax(0,1fr);align-items:start}}
+@container (min-width:1600px){#ifc .body{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+#ifc #plot{max-height:calc(100vh - 170px)}
+/* history chart: fixed box height from the screen; the script draws to fit it */
+#ifc #hist{height:clamp(240px,min(calc(100vh - 230px),70vw),760px);width:100%}
+@media (orientation:landscape) and (max-height:560px){
+  #ifc .card{padding:12px}#ifc .big b{font-size:42px}#ifc .t{padding:5px 8px}#ifc .t b{font-size:17px}
+  #ifc .presets button{padding:7px 4px}#ifc #modehint{display:none}#ifc #plot{max-height:calc(100vh - 90px)}
+}
+
+#ifc .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+#ifc .card h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:0 0 12px;font-weight:600;display:flex;align-items:center;gap:8px}
+#ifc .svc{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600;font-size:12px}
+#ifc .svc.on{color:var(--gpu)}#ifc .svc.off{color:var(--warn)}
+#ifc .big{display:flex;align-items:baseline;gap:8px}#ifc .big b{font-size:56px;font-weight:700;line-height:1;color:var(--txt)}#ifc .big span{color:var(--mut)}
+#ifc .badges{margin-top:8px}
+#ifc .badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--chip);color:var(--acc)}
+#ifc .badge.warn{background:var(--warnbg);color:var(--warn)}
+#ifc .temps{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:14px}
+#ifc .t{background:var(--well);border-radius:9px;padding:8px 10px}#ifc .t small{color:var(--mut);display:block;font-size:12px}#ifc .t b{font-size:20px}
+#ifc .fans{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:8px}
+#ifc .fans div{background:var(--well);border-radius:7px;padding:4px 2px;text-align:center;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden}
+#ifc .fans div b{display:block;color:var(--txt);font-size:12px}#ifc .fans div.low b{color:var(--warn)}
+#ifc .seg{display:flex;background:var(--well);border-radius:9px;padding:4px;gap:4px}
+#ifc .seg button{flex:1;color:var(--mut);padding:10px;border-radius:7px;font-weight:600}
+#ifc .seg button.on{background:var(--acc);color:var(--onacc)}
+#ifc .row{display:flex;align-items:center;gap:10px;margin-top:14px}#ifc .row>label{flex:1;color:var(--mut)}
+#ifc .ifcapp input[type=number]{width:70px;background:var(--well);border:1px solid var(--line);color:var(--txt);border-radius:7px;padding:6px 8px;font:inherit}
+#ifc .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+#ifc .tabs button{border:1px solid var(--line);background:var(--well);color:var(--mut);border-radius:99px;padding:6px 12px;font-size:13px}
+#ifc .tabs button.on{color:var(--txt);border-color:currentColor}#ifc .tabs button i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+#ifc .tabs button.off{opacity:.55}
+#ifc svg{width:100%;height:auto;display:block;touch-action:none;user-select:none}
+#ifc .ifcapp .btn{background:var(--btn);color:var(--txt);padding:9px 14px;border-radius:8px;font-weight:600}
+#ifc .ifcapp .btn:disabled{opacity:.4;cursor:default}
+#ifc .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;align-items:center}
+#ifc .actions .msg{margin-right:auto;color:var(--mut);font-size:13px}
+#ifc .switch,#ifc .row>label.switch{position:relative;width:44px;height:24px;flex:0 0 44px;display:inline-block}#ifc .switch input{display:none}
+#ifc .switch span{position:absolute;inset:0;background:var(--sw);border-radius:99px;transition:.2s;cursor:pointer}
+#ifc .switch span:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+#ifc .switch input:checked+span{background:var(--acc)}#ifc .switch input:checked+span:before{transform:translateX(20px)}
+#ifc .hint{color:var(--mut);font-size:12px;margin:6px 0 0}
+#ifc .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:6px}#ifc .legend i{display:inline-block;width:10px;height:3px;margin-right:5px;vertical-align:middle}
+#ifc .err{color:var(--warn);font-size:13px;margin-top:8px}
+#ifc .presets{display:flex;gap:8px;margin:12px 0 4px}
+#ifc .presets button{flex:1;border:1px solid var(--line);background:var(--well);color:var(--txt);border-radius:9px;padding:10px 4px;font-weight:600}
+#ifc .presets button:active,#ifc .nudge button:active{transform:scale(.97)}
+#ifc .presets.mine{margin-top:0}
+#ifc .presets.mine button{position:relative;overflow:hidden;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;line-height:1.2}
+#ifc .presets.mine button small{display:block;font-weight:500;font-size:11px;color:var(--mut);margin-top:2px}
+#ifc .presets.mine button.empty{border-style:dashed;color:var(--mut)}
+#ifc .presets.mine button::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--acc)}
+#ifc .presets.mine button.holding::after{width:100%;transition:width .6s linear}
+#ifc .presets.mine button.flash{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+#ifc .summary{font-size:14px;margin:10px 0;color:var(--txt)}#ifc .summary b{color:var(--acc)}
+#ifc #plot{max-width:760px;margin:0 auto;cursor:ns-resize}
+#ifc .nudge{display:flex;gap:8px;margin-top:8px}#ifc .ifcapp .nudge .btn{flex:1;padding:12px}
+#ifc .hhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}#ifc .hhead h2{margin:0}
+#ifc .ranges{display:flex;background:var(--well);border-radius:8px;padding:3px;gap:2px}
+#ifc .ranges button{color:var(--mut);padding:6px 10px;border-radius:6px;font-size:13px;font-weight:600}
+#ifc .ranges button.on{background:var(--acc);color:var(--onacc)}
+#ifc .histwrap{position:relative}#ifc #hist{touch-action:pan-y}
+#ifc .tip{position:absolute;top:0;pointer-events:none;background:var(--tipbg);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;line-height:1.5;display:none;white-space:nowrap;color:var(--txt)}
+#ifc .tip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+
+/* ---- warnings above the app */
+#ifc #ifc-checks .ifc-check{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-radius:10px;padding:10px 14px;margin:10px 0;font-size:14px;border:1px solid}
+#ifc .ifc-check.error{background:var(--warnbg);border-color:var(--warn)}
+#ifc .ifc-check.warn{background:var(--chip);border-color:var(--acc)}
+#ifc .ifc-check span{flex:1;min-width:240px}
+
+/* ---- native settings */
+#ifc .ifc-native .narrow{width:90px}
+#ifc .ifc-note{color:var(--mut);font-size:13px;margin-left:6px}
+#ifc .ifc-svcstate{margin-left:10px;font-weight:600}
+#ifc .ifc-log{max-height:340px;overflow:auto;background:var(--well);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap;color:var(--txt)}
+#ifc .ifc-native input.ifc-bad{border-color:var(--warn)!important}
+
+/* ---- dashboard tile */
+.ifc-tile{display:flex;align-items:center;gap:14px;padding:4px 0}
+.ifc-tile .ifc-tpct{font-size:30px;font-weight:700;line-height:1;min-width:84px}
+.ifc-tile .ifc-tpct small{font-size:13px;font-weight:400;opacity:.7}
+.ifc-tile .ifc-tgrid{display:grid;grid-template-columns:repeat(4,auto);gap:2px 14px;font-size:12px}
+.ifc-tile .ifc-tgrid span{opacity:.65}
+.ifc-tile .ifc-tgrid b{font-size:14px}
+.ifc-tmode{font-size:12px;opacity:.8}

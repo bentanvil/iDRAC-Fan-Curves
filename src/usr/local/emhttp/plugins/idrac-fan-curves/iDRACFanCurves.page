@@ -1,0 +1,143 @@
+Menu="Utilities"
+Title="iDRAC Fan Curves"
+Icon="icon-fan"
+Markdown="false"
+---
+<?php
+require_once '/usr/local/emhttp/plugins/idrac-fan-curves/include/lib.php';
+$ifc = ifc_settings();
+$ifcTheme = $display['theme'] ?? 'black';
+$ifcScheme = in_array($ifcTheme, ['white', 'azure']) ? 'light' : 'dark';
+$ifcOpt = fn($cur, $val, $txt) => '<option value="' . $val . '"' . ((string)$cur === (string)$val ? ' selected' : '') . ">$txt</option>";
+?>
+<link type="text/css" rel="stylesheet" href="<?=autov('/plugins/idrac-fan-curves/css/idrac-fan-curves.css')?>">
+
+<div id="ifc" data-scheme="<?=$ifcScheme?>">
+<div id="ifc-checks"></div>
+
+<div class="ifcapp">
+ <div class="side">
+  <section class="card">
+    <h2>Now <span class="svc" id="svc"></span></h2>
+    <div class="big"><b id="pct">–</b><span id="pctlbl">%</span></div>
+    <div class="badges"><span class="badge" id="badge">–</span> <span class="hint" id="rpm"></span></div>
+    <div class="temps" id="temps"></div>
+    <div class="fans" id="fans"></div>
+    <div class="err" id="err"></div>
+  </section>
+
+  <section class="card">
+    <h2>Mode</h2>
+    <div class="seg" id="modes">
+      <button type="button" data-m="auto">Dell auto</button><button type="button" data-m="fixed">Fixed</button><button type="button" data-m="curve">Curve</button>
+    </div>
+    <div class="row" id="fixedrow">
+      <label>Fixed speed</label>
+      <input type="range" id="fixed" min="0" max="100" step="1">
+      <input type="number" id="fixedn" min="0" max="100">
+    </div>
+    <p class="hint" id="modehint"></p>
+  </section>
+ </div>
+
+ <div class="body">
+  <section class="card">
+    <h2>Fan curves</h2>
+    <div class="tabs" id="tabs"></div>
+    <div class="row" style="margin-top:0"><label id="enlbl">Use this curve</label>
+      <label class="switch"><input type="checkbox" id="cen"><span></span></label></div>
+    <div class="presets" id="presets">
+      <button type="button" data-p="silent">🤫 Silent</button><button type="button" data-p="balanced">⚖️ Balanced</button><button type="button" data-p="cool">❄️ Cool</button>
+    </div>
+    <div class="presets mine" id="mine">
+      <button type="button" data-slot="0"></button><button type="button" data-slot="1"></button>
+    </div>
+    <p class="summary" id="summary"></p>
+    <svg id="plot" viewBox="0 0 480 300"></svg>
+    <p class="hint">Tap ★ Custom to load your own curve, or <b>press and hold</b> it to save the current curve there.
+      Drag a bar up or down to set the fan speed at that temperature, or run your finger across the bars to draw the whole curve.
+      Hotter bars never go below cooler ones. Changes apply straight away.</p>
+    <div class="nudge">
+      <button type="button" class="btn" id="quieter">− Quieter</button><button type="button" class="btn" id="cooler">+ Cooler</button>
+    </div>
+    <div class="actions"><span class="msg" id="cmsg"></span><button type="button" class="btn" id="undo" disabled>↶ Undo</button></div>
+    <p class="hint">The fans run at the <b>highest</b> speed any switched-on curve asks for.</p>
+  </section>
+
+  <section class="card">
+    <div class="hhead"><h2>History</h2>
+      <div class="ranges" id="ranges"><button type="button" data-r="1h">1H</button><button type="button" data-r="6h">6H</button><button type="button" data-r="24h">24H</button><button type="button" data-r="7d">7D</button><button type="button" data-r="30d">30D</button></div></div>
+    <div class="histwrap"><svg id="hist" viewBox="0 0 640 420"></svg><div class="tip" id="tip"></div></div>
+    <p class="hint">Tap or hover on the chart to read values.</p>
+    <div class="legend"><span><i style="background:var(--cpu)"></i>CPU</span><span><i style="background:var(--inlet)"></i>Inlet</span>
+      <span><i style="background:var(--exhaust)"></i>Exhaust</span><span><i style="background:var(--gpu)"></i>GPU</span>
+      <span><i style="background:var(--fan);height:2px;border-top:1px dashed"></i>Fan %</span></div>
+  </section>
+ </div>
+</div>
+
+<!-- Settings in Unraid's own form style -->
+<form id="ifc-form" class="ifc-native" onsubmit="return false">
+<div class="title"><span class="left"><i class="title fa fa-power-off"></i>Service</span></div>
+<dl><dt>Enable iDRAC Fan Curves:</dt><dd>
+  <select name="enabled"><?=$ifcOpt($ifc['enabled'] ? 1 : 0, 1, 'Yes')?><?=$ifcOpt($ifc['enabled'] ? 1 : 0, 0, 'No')?></select>
+  <span id="ifc-svcstate" class="ifc-svcstate"></span>
+</dd></dl>
+<blockquote class="inline_help"><p>Runs iDRAC Fan Curves's fan control in the background and starts it with the server. Switching it off (or removing the plugin)
+hands the fans back to the iDRAC's own automatic control. A watchdog checks every minute and restarts iDRAC Fan Curves, with the fans on Dell auto in the meantime, if it ever stops.</p></blockquote>
+
+<div class="title"><span class="left"><i class="title fa fa-sliders"></i>Fan control</span></div>
+<dl><dt>Minimum fan %:</dt><dd><input type="number" name="min_pct" min="0" max="100" class="narrow"></dd></dl>
+<blockquote class="inline_help"><p>Never run slower than this.</p></blockquote>
+<dl><dt>Maximum fan %:</dt><dd><input type="number" name="max_pct" min="0" max="100" class="narrow"></dd></dl>
+<blockquote class="inline_help"><p>Never run faster than this (Fixed and Curve modes).</p></blockquote>
+<dl><dt>Check every (seconds):</dt><dd><input type="number" name="interval_s" min="3" max="300" class="narrow"></dd></dl>
+<blockquote class="inline_help"><p>How often the temperatures are read.</p></blockquote>
+<dl><dt>Temperature smoothing (seconds):</dt><dd><input type="number" name="smoothing_s" min="0" max="600" class="narrow"></dd></dl>
+<blockquote class="inline_help"><p>Averages the temperatures over about this long so short CPU spikes don't rev the fans. Higher is steadier but slower to react. Changes you make on this page always apply straight away.</p></blockquote>
+<dl><dt>Ignore changes under %:</dt><dd><input type="number" name="deadband_pct" min="0" max="20" class="narrow"></dd></dl>
+<blockquote class="inline_help"><p>The fans only change speed when the curve asks for at least this much difference.</p></blockquote>
+<dl><dt>Speed up by at most (% per check):</dt><dd><input type="number" name="ramp_up_pct" min="1" max="100" class="narrow"></dd></dl>
+<dl><dt>Slow down by at most (% per check):</dt><dd><input type="number" name="ramp_down_pct" min="1" max="100" class="narrow"></dd></dl>
+<blockquote class="inline_help"><p>How fast temperature changes may move the fans. Doesn't apply to changes you make yourself.</p></blockquote>
+<dl><dt>Failsafe at CPU °C:</dt><dd><input type="number" name="failsafe_c" min="50" max="100" step="0.5" class="narrow"></dd></dl>
+<dl><dt>Release failsafe at CPU °C:</dt><dd><input type="number" name="failsafe_release_c" min="40" max="100" step="0.5" class="narrow"></dd></dl>
+<blockquote class="inline_help"><p>If a CPU reaches the failsafe temperature, or the iDRAC can't be read 3 times in a row, the iDRAC's own automatic control takes over until the CPU cools to the release temperature.</p></blockquote>
+<dl><dt>Ignore 3rd-party PCIe cards:</dt><dd><select name="disable_pcie_cooling"><?=$ifcOpt($ifc['disable_pcie_cooling'] ? 1 : 0, 1, 'Yes')?><?=$ifcOpt($ifc['disable_pcie_cooling'] ? 1 : 0, 0, 'No')?></select></dd></dl>
+<blockquote class="inline_help"><p>Stops the R730XD's extra fan boost for non-Dell cards (GPU, HBA, NIC).</p></blockquote>
+<dl><dt>Read NVIDIA GPU temperature:</dt><dd><select name="read_gpu"><?=$ifcOpt($ifc['read_gpu'] ? 1 : 0, 1, 'Yes')?><?=$ifcOpt($ifc['read_gpu'] ? 1 : 0, 0, 'No')?></select></dd></dl>
+<blockquote class="inline_help"><p>Uses nvidia-smi from the Nvidia Driver plugin. Needed for the GPU curve.</p></blockquote>
+<dl><dt>Calibrate fan speeds:</dt><dd><input type="button" id="calbtn" value="Calibrate"> <span id="calinfo" class="ifc-note"></span></dd></dl>
+<blockquote class="inline_help"><p>Steps the fans from 10% to 100% (about 2 minutes, loud near the end) so the fan % can be shown accurately while Dell auto is in control. iDRAC Fan Curves also learns this gradually on its own in Fixed and Curve mode.</p></blockquote>
+
+<div class="title"><span class="left"><i class="title fa fa-plug"></i>Connection</span></div>
+<dl><dt>iDRAC address:</dt><dd><input type="text" name="idrac_host" placeholder="blank = this server's own BMC (recommended)"></dd></dl>
+<blockquote class="inline_help"><p>Leave blank to talk to the iDRAC directly through this server (fastest, no network or password needed).
+Only fill this in to control the iDRAC over the network (IPMI over LAN must be enabled in the iDRAC).</p></blockquote>
+<dl><dt>iDRAC username:</dt><dd><input type="text" name="idrac_user"></dd></dl>
+<dl><dt>iDRAC password:</dt><dd><input type="password" name="idrac_pass" autocomplete="new-password"></dd></dl>
+<dl><dt>Server:</dt><dd><span id="ifc-hw" class="ifc-note"></span></dd></dl>
+<blockquote class="inline_help"><p>Supported: Dell PowerEdge 12th generation (iDRAC 7, e.g. R620, R720, R720xd, T620) and 13th generation (iDRAC 8, e.g. R630, R730, R730xd, T630).
+iDRAC 9 (14th generation and later) only with firmware 3.30.30.30 or older. Not blades or modular servers.</p></blockquote>
+<dl><dt>IPMI tool:</dt><dd><span id="ifc-target" class="ifc-note"></span></dd></dl>
+
+<div class="title"><span class="left"><i class="title fa fa-line-chart"></i>History</span></div>
+<dl><dt>History folder:</dt><dd><input type="text" name="data_dir"></dd></dl>
+<blockquote class="inline_help"><p>History is kept in RAM and copied here every 30 minutes and when iDRAC Fan Curves stops, so it survives reboots and updates. Calibration is saved here too.</p></blockquote>
+<dl><dt>Keep history for (days):</dt><dd><input type="number" name="history_days" min="1" max="365" class="narrow"></dd></dl>
+
+<dl><dt>&nbsp;</dt><dd><input type="button" id="ifc-apply" value="Apply" disabled><input type="button" value="Done" onclick="done()"> <span id="smsg" class="ifc-note"></span></dd></dl>
+
+<div class="title"><span class="left"><i class="title fa fa-file-text-o"></i>Log</span></div>
+<dl><dt>Recent activity:</dt><dd><input type="button" id="ifc-logbtn" value="Show log"></dd></dl>
+<pre id="ifc-log" class="ifc-log" style="display:none"></pre>
+</form>
+</div>
+
+<script>
+window.IFC = {
+  api: '/plugins/idrac-fan-curves/include/api.php',
+  csrf: '<?=$var['csrf_token'] ?? ''?>',
+};
+</script>
+<script src="<?=autov('/plugins/idrac-fan-curves/js/idrac-fan-curves.js')?>"></script>
