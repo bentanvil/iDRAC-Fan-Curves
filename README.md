@@ -45,6 +45,9 @@ iDRAC Fan Curves uses Dell's IPMI fan commands, which only some iDRAC versions a
 | 17th generation | iDRAC 10 | Not supported (no manual fan control). |
 | Blades and modular servers (M-series, FC-series, MX) | any | Not supported (the enclosure controls the fans). |
 
+Dell **XC** appliances (XC630, XC730, XC730xd, XC6320 …) are PowerEdge hardware with the same iDRAC and follow the
+same table by generation: the XC730xd is a 13th-generation R730xd, and it's what this plugin was developed on.
+
 The page shows which server it detected and warns if it isn't a supported model. If the iDRAC refuses manual
 fan control, the fans stay on Dell automatic control and the page explains why.
 

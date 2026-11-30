@@ -144,6 +144,8 @@ check('history restored once', count(file("$tmp/ram2/raw.csv")) === count(file("
 putenv("IFC_DMI=$tmp/dmi");
 $hw = function ($vendor, $model) use ($tmp) { file_put_contents("$tmp/dmi/sys_vendor", $vendor); file_put_contents("$tmp/dmi/product_name", $model); return ifc_hardware(); };
 check('R730xd supported', $hw('Dell Inc.', 'PowerEdge R730xd') == ['vendor' => 'Dell Inc.', 'model' => 'PowerEdge R730xd', 'generation' => 13, 'status' => 'supported']);
+check('XC730xd supported', $hw('Dell Inc.', 'Dell XC730xd-12')['status'] === 'supported' && $hw('Dell Inc.', 'XC730xd-12')['generation'] === 13);
+check('XC6320 + XC640', $hw('Dell Inc.', 'XC6320-6')['generation'] === 13 && $hw('Dell Inc.', 'Dell XC640-10')['status'] === 'idrac9');
 check('R620 supported', $hw('Dell Inc.', 'PowerEdge R620')['status'] === 'supported');
 check('R710 untested', $hw('Dell Inc.', 'PowerEdge R710')['status'] === 'untested');
 check('R740 idrac9', $hw('Dell Inc.', 'PowerEdge R740')['status'] === 'idrac9' && $hw('Dell Inc.', 'PowerEdge R7525')['generation'] === 15);

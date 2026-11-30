@@ -966,6 +966,7 @@ class IfcController
 /**
  * The server model and what we know about it. Dell model numbers carry the generation in the
  * middle digit: R730 -> 3 (13th gen, iDRAC 8), R620 -> 2 (12th gen, iDRAC 7), R740 -> 4 (14th gen, iDRAC 9).
+ * Dell XC appliances (e.g. XC730xd-12) are PowerEdge hardware and follow the same rule.
  */
 function ifc_hardware(): array
 {
@@ -978,7 +979,8 @@ function ifc_hardware(): array
     $vendor = $read('sys_vendor');
     $model = $read('product_name');
     $gen = null;
-    if (preg_match('/PowerEdge\s+[A-Z]{1,3}(\d)(\d)(\d)/i', $model, $m)) $gen = 10 + (int)$m[2];
+    // PowerEdge R730xd, T430, R7525 ... and Dell XC appliances built on them (XC730xd-12, XC6320, XC640)
+    if (preg_match('/(?:PowerEdge\s+[A-Z]{1,3}|\bXC)(\d)(\d)(\d)/i', $model, $m)) $gen = 10 + (int)$m[2];
     $status = 'unknown';
     if ($vendor !== '' && stripos($vendor, 'dell') === false) $status = 'not-dell';
     elseif (preg_match('/PowerEdge\s+(M|FC|MX)\d/i', $model)) $status = 'blade';

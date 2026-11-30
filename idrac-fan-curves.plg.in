@@ -17,6 +17,10 @@
 <CHANGES>
 ##iDRAC Fan Curves
 ###@VERSION@
+- Recognises Dell XC appliances (e.g. XC730xd) as their PowerEdge generation
+- Only one copy of the service can ever run (it holds a lock); stopping also cleans up strays
+
+###2026.11.29
 - First public release
 - Fan curves per sensor (CPU, inlet, exhaust, NVIDIA GPU), fixed speed or Dell automatic control
 - Bar-style curve editor, presets, two custom curve slots, changes apply straight away

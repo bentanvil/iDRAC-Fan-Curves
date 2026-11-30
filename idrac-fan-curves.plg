@@ -2,8 +2,8 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "idrac-fan-curves">
 <!ENTITY author    "bentanvil">
-<!ENTITY version   "2026.11.29">
-<!ENTITY md5       "cc0a5f0253c8395ef9448cab303b687f">
+<!ENTITY version   "2026.11.30">
+<!ENTITY md5       "d9aac076edcebeb3626f63e3b5234a38">
 <!ENTITY launch    "Settings/iDRACFanCurves">
 <!ENTITY gitURL    "https://raw.githubusercontent.com/bentanvil/idrac-fan-curves/main">
 <!ENTITY pluginURL "&gitURL;/&name;.plg">
@@ -16,6 +16,10 @@
 
 <CHANGES>
 ##iDRAC Fan Curves
+###2026.11.30
+- Recognises Dell XC appliances (e.g. XC730xd) as their PowerEdge generation
+- Only one copy of the service can ever run (it holds a lock); stopping also cleans up strays
+
 ###2026.11.29
 - First public release
 - Fan curves per sensor (CPU, inlet, exhaust, NVIDIA GPU), fixed speed or Dell automatic control
