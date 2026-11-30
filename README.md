@@ -80,7 +80,9 @@ Then open **Settings → iDRAC Fan Curves**. It starts in **Curve** mode with a 
 
 - Every check (10 s by default) it reads the temperatures and fan speeds with `ipmi-sensors`, works out the
   speed, and sends Dell's IPMI raw commands with `ipmi-raw` (manual mode `0x30 0x30 0x01 0x00`, speed
-  `0x30 0x30 0x02 0xff <pct>`, automatic `0x30 0x30 0x01 0x01`). The speed is re-sent every 2 minutes in case
+  `0x30 0x30 0x02 0xff <pct>`, automatic `0x30 0x30 0x01 0x01`), and sets Dell's third-party PCIe card cooling
+  response to match the PCIe option when it starts and when you change it (`0x30 0xce 0x00 0x16 0x05 0x00 0x00 0x00
+  0x05 0x00 0x00|0x01 0x00 0x00`). These are the only IPMI commands it sends. The speed is re-sent every 2 minutes in case
   the iDRAC was reset.
 - By default it talks to this server's own BMC (`/dev/ipmi0`), so no iDRAC network login is needed. You can
   set an iDRAC address, username and password to control it over the network instead (IPMI over LAN must be
