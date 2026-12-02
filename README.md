@@ -20,7 +20,9 @@ hold a fixed speed, or hand control back to Dell, from a page under **Settings â
   (tap to load, press and hold to save).
 - **Fixed speed** and **Dell auto** modes.
 - **Steady fans**: temperatures are smoothed (~2 min by default), small changes are ignored and speed changes
-  are rate-limited, so short CPU spikes don't rev the fans. Changes you make yourself apply straight away.
+  are rate-limited, so short CPU spikes don't rev the fans. The fans speed up as soon as it gets hotter but
+  only slow down after 10 minutes of lower temperatures, so a job that runs every few minutes settles at one
+  steady speed instead of winding the fans up and down. Changes you make yourself apply straight away.
 - **Safety first**:
   - Failsafe hands the fans back to the iDRAC's automatic control if a CPU reaches the failsafe temperature
     (82 Â°C by default) or the iDRAC can't be read 3 times in a row.

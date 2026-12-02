@@ -17,6 +17,10 @@
 <CHANGES>
 ##iDRAC Fan Curves
 ###@VERSION@
+- Steadier fans: new "Hold before slowing down" setting (10 minutes by default). Fans still speed up straight away, but only slow down once it has stayed cooler for the hold time, so load that comes and goes no longer winds the fans up and down
+- Every automatic speed change is at least the "Ignore changes under" amount, so the fans no longer creep 1-2 % at a time
+
+###2026.11.30
 - Recognises Dell XC appliances (e.g. XC730xd) as their PowerEdge generation
 - Only one copy of the service can ever run (it holds a lock); stopping also cleans up strays
 

@@ -96,7 +96,9 @@ hands the fans back to the iDRAC's own automatic control. A watchdog checks ever
 <dl><dt>Temperature smoothing (seconds):</dt><dd><input type="number" name="smoothing_s" min="0" max="600" class="narrow"></dd></dl>
 <blockquote class="inline_help"><p>Averages the temperatures over about this long so short CPU spikes don't rev the fans. Higher is steadier but slower to react. Changes you make on this page always apply straight away.</p></blockquote>
 <dl><dt>Ignore changes under %:</dt><dd><input type="number" name="deadband_pct" min="0" max="20" class="narrow"></dd></dl>
-<blockquote class="inline_help"><p>The fans only change speed when the curve asks for at least this much difference.</p></blockquote>
+<blockquote class="inline_help"><p>The fans only change speed when the curve asks for at least this much difference, and every change is at least this big, so the fans don't creep up and down 1-2 % at a time.</p></blockquote>
+<dl><dt>Hold before slowing down (seconds):</dt><dd><input type="number" name="hold_down_s" min="0" max="1800" class="narrow"></dd></dl>
+<blockquote class="inline_help"><p>The fans speed up as soon as it gets hotter, but only slow down once the temperature has stayed lower for this long. Load that comes and goes then settles at one steady speed instead of the fans winding up and down. 0 turns it off.</p></blockquote>
 <dl><dt>Speed up by at most (% per check):</dt><dd><input type="number" name="ramp_up_pct" min="1" max="100" class="narrow"></dd></dl>
 <dl><dt>Slow down by at most (% per check):</dt><dd><input type="number" name="ramp_down_pct" min="1" max="100" class="narrow"></dd></dl>
 <blockquote class="inline_help"><p>How fast temperature changes may move the fans. Doesn't apply to changes you make yourself.</p></blockquote>

@@ -55,12 +55,22 @@ $s = settings(['curves' => [['sensor' => 'cpu', 'points' => [[40, 10], [60, 30]]
 check('highest curve wins', $who === 'inlet' && round($p) == 42);
 
 // control loop
-[$o] = run([70, 50, 50, 50], ['smoothing_s' => 0, 'ramp_up_pct' => 100, 'ramp_down_pct' => 5, 'deadband_pct' => 0]);
+[$o] = run([70, 50, 50, 50], ['smoothing_s' => 0, 'ramp_up_pct' => 100, 'ramp_down_pct' => 5, 'deadband_pct' => 0, 'hold_down_s' => 0]);
 check('ramp down', $o === [70, 65, 60, 55]);
 [$o] = run([50, 70, 70], ['smoothing_s' => 0, 'ramp_up_pct' => 8, 'deadband_pct' => 0]);
 check('ramp up', $o === [30, 38, 46]);
-[$o] = run([60, 59, 57], ['smoothing_s' => 0, 'deadband_pct' => 3, 'ramp_down_pct' => 2]);
-check('deadband', $o === [50, 50, 48]);
+[$o] = run([60, 59, 57], ['smoothing_s' => 0, 'deadband_pct' => 3, 'ramp_down_pct' => 2, 'hold_down_s' => 0]);
+check('deadband + min step', $o === [50, 50, 47]);
+// hold before slowing down: drops wait for the hold time, rises are immediate
+[$o] = run(array_merge([60], array_fill(0, 40, 50)), ['smoothing_s' => 0, 'hold_down_s' => 300, 'interval_s' => 10, 'ramp_down_pct' => 50, 'deadband_pct' => 0]);
+check('hold before slowing', $o[1] === 50 && $o[29] === 50 && $o[30] === 30);
+// load that comes and goes (the hunting seen on an R730xd): a steady speed, not a sawtooth
+$saw = []; for ($i = 0; $i < 120; $i++) $saw[] = 46 + 6 * sin($i / 3) + (($i * 7) % 5);
+[$o] = run($saw, ['interval_s' => 10]);
+[$old] = run($saw, ['interval_s' => 10, 'hold_down_s' => 0]);
+$changes = fn($a) => count(array_filter(array_map(null, array_slice($a, 1), array_slice($a, 0, -1)), fn($p) => $p[0] !== $p[1]));
+check('hunting damped', $changes(array_slice($o, 30)) <= 2 && $changes(array_slice($o, 30)) < $changes(array_slice($old, 30)));
+
 [$o] = run(array_merge(array_fill(0, 5, 50), [60], array_fill(0, 3, 50)));
 check('short spike ignored', array_unique($o) === [30]);
 [$o] = run(array_merge(array_fill(0, 3, 50), array_fill(0, 30, 70)));

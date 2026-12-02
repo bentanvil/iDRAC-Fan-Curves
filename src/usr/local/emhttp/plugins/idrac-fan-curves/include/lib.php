@@ -71,6 +71,7 @@ function ifc_defaults(): array
         'deadband_pct' => 3,
         'ramp_up_pct' => 8,
         'ramp_down_pct' => 2,
+        'hold_down_s' => 600,
         'failsafe_c' => 82.0,
         'failsafe_release_c' => 72.0,
         'disable_pcie_cooling' => true,
@@ -86,7 +87,7 @@ function ifc_defaults(): array
 
 const IFC_INT_LIMITS = [
     'fixed_pct' => [0, 100], 'min_pct' => [0, 100], 'max_pct' => [0, 100], 'interval_s' => [3, 300],
-    'smoothing_s' => [0, 600], 'deadband_pct' => [0, 20], 'ramp_up_pct' => [1, 100], 'ramp_down_pct' => [1, 100],
+    'smoothing_s' => [0, 600], 'deadband_pct' => [0, 20], 'ramp_up_pct' => [1, 100], 'ramp_down_pct' => [1, 100], 'hold_down_s' => [0, 1800],
     'history_days' => [1, 365],
 ];
 const IFC_FLOAT_LIMITS = ['failsafe_c' => [50, 100], 'failsafe_release_c' => [40, 100]];
@@ -750,6 +751,7 @@ class IfcController
                            'driver' => null, 'readings' => null, 'ts' => null, 'est_pct' => null, 'est_learned' => false,
                            'calibrating' => null, 'smoothed' => null];
     public array $smooth = [];
+    public array $recent = [];          // recent curve targets, newest last (for the slow-down hold)
     public ?float $current = null;
     public ?bool $dellAuto = null;
     private float $lastAssert = 0;
@@ -805,7 +807,7 @@ class IfcController
     {
         $jump = $this->jump;
         $this->jump = false;
-        if ($jump) $this->smooth = [];
+        if ($jump) { $this->smooth = []; $this->recent = []; }
 
         if ($this->pcieApplied !== $s['disable_pcie_cooling']) {
             try {
@@ -856,12 +858,20 @@ class IfcController
                     return;
                 }
                 if ($cpu !== null && $cpu >= $s['failsafe_c'] - 5) $target = max($target, ifc_curve_target($s, $r)[0]);  // near failsafe: raw reading
+                // Hold before slowing down: speed up as soon as the curve asks, but only slow down to the
+                // highest speed the curve has asked for over the hold time, so load that comes and goes
+                // settles at one steady speed instead of making the fans wind up and down.
+                $keep = max(1, (int)ceil($s['hold_down_s'] / max(1, $s['interval_s'])));
+                $this->recent[] = $target;
+                if (count($this->recent) > $keep) $this->recent = array_slice($this->recent, -$keep);
                 $cur = $this->current;
+                if ($cur !== null && $target < $cur) $target = min($cur, max($this->recent));
                 $diff = $cur !== null ? $target - $cur : 0;
+                $step = max(1, (float)$s['deadband_pct']);     // every change is at least the deadband, so no 1-2 % creeping
                 if ($cur === null || $jump) $new = $target;
                 elseif (abs($diff) < $s['deadband_pct'] && !(($target >= $s['max_pct'] && $s['max_pct'] > $cur) || ($target <= $s['min_pct'] && $s['min_pct'] < $cur))) $new = $cur;
-                elseif ($diff > 0) $new = $cur + min($diff, $s['ramp_up_pct']);
-                else $new = $cur - min(-$diff, $s['ramp_down_pct']);
+                elseif ($diff > 0) $new = $cur + min($diff, max($s['ramp_up_pct'], $step));
+                else $new = $cur - min(-$diff, max($s['ramp_down_pct'], $step));
             }
             $new = max($s['min_pct'], min($s['max_pct'], $new));
             $this->current = $new;
