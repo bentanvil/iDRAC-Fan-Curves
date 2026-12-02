@@ -381,9 +381,38 @@ class IfcIpmi
         return $out;
     }
 
-    private function freeipmiNet(): array
+    // Run a freeipmi tool. Over the network the password goes in a 0600 config file for this one
+    // call, not on the command line, where any user could read it in ps or /proc/<pid>/cmdline.
+    private function freeipmi(string $tool, array $args): string
     {
-        return $this->net ? ['-h', $this->net[0], '-u', $this->net[1], '-p', $this->net[2], '-D', 'LAN_2_0'] : [];
+        if (!$this->net) return $this->exec(array_merge([self::find($tool)], $args));
+        $conf = $this->freeipmiConf();
+        try {
+            return $this->exec(array_merge([self::find($tool), '-h', $this->net[0], '-u', $this->net[1], '--config-file', $conf, '-D', 'LAN_2_0'], $args));
+        } finally {
+            @unlink($conf);
+        }
+    }
+
+    private function freeipmiConf(): string
+    {
+        $pass = $this->net[2];
+        if (preg_match('/[\r\n\0]/', $pass)) throw new IfcIpmiError('The iDRAC password cannot contain a line break');
+        $dir = IFC_RAM . '/freeipmi';
+        if (!is_dir($dir) && !@mkdir($dir, 0700, true)) throw new IfcIpmiError("could not create $dir");
+        @chmod($dir, 0700);
+        $conf = @tempnam($dir, 'conf');                   // mkstemp: mode 0600
+        if ($conf === false || dirname($conf) !== realpath($dir)) {
+            if ($conf !== false) @unlink($conf);
+            throw new IfcIpmiError("could not create a password file in $dir");
+        }
+        // freeipmi.conf(5): quote the value and backslash-escape \, " and #
+        $line = 'password "' . addcslashes($pass, '\\"#') . "\"\n";
+        if (@file_put_contents($conf, $line) !== strlen($line)) {
+            @unlink($conf);
+            throw new IfcIpmiError("could not write $conf");
+        }
+        return $conf;
     }
 
     private function ipmitool(array $args, int $timeout = 20): string
@@ -400,7 +429,7 @@ class IfcIpmi
                 $this->simRaw($bytes);
                 return;
             case 'freeipmi':
-                $out = $this->exec(array_merge([self::find('ipmi-raw')], $this->freeipmiNet(), ['00'], $bytes));
+                $out = $this->freeipmi('ipmi-raw', array_merge(['00'], $bytes));
                 // "rcvd: 30 00" - the second byte is the completion code
                 if (preg_match('/rcvd:\s*[0-9a-f]{2}\s+([0-9a-f]{2})/i', $out, $m) && strtolower($m[1]) !== '00') {
                     if (strtolower($m[1]) === 'd4') throw new IfcIpmiError('The iDRAC refused manual fan control. This happens on iDRAC 9 firmware 3.34.34.34 and later, on blade/modular servers, and (over the network) with an iDRAC account that is not an Administrator. The fans stay on Dell automatic control.');
@@ -438,8 +467,8 @@ class IfcIpmi
                 $r = $this->simRead();
                 break;
             case 'freeipmi':
-                $out = $this->exec(array_merge([self::find('ipmi-sensors')], $this->freeipmiNet(),
-                    ['--sensor-types=Temperature,Fan', '--comma-separated-output', '--no-header-output', '--entity-sensor-names', '--quiet-cache']));
+                $out = $this->freeipmi('ipmi-sensors',
+                    ['--sensor-types=Temperature,Fan', '--comma-separated-output', '--no-header-output', '--entity-sensor-names', '--quiet-cache']);
                 $temps = $fans = [];
                 foreach (ifc_parse_freeipmi($out) as [$id, $name, $type, $v]) {
                     if (stripos($type, 'temp') !== false) $temps[] = [$name, '', $v];
